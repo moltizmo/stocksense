@@ -1,36 +1,44 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# StockSense
 
-## Getting Started
+AI-powered stock comparison tool that lets you compare up to 3 stocks side-by-side with interactive TradingView charts and Gemini AI analysis.
 
-First, run the development server:
+## Features
+
+- **Interactive Charts** — TradingView lightweight-charts with normalized percentage returns for easy comparison across 10 years of data
+- **Stock Statistics** — Current price, 52-week range, market cap, P/E ratio, and return metrics (YTD, 1Y, 5Y)
+- **AI Analysis** — Google Gemini analyzes correlation, patterns, and forward outlook for your selected stocks
+- **Dark Theme** — Full dark UI built with Tailwind CSS and shadcn/ui components
+
+## Tech Stack
+
+- Next.js 14 (App Router)
+- TradingView lightweight-charts
+- yahoo-finance2 for market data
+- Google Gemini AI (gemini-2.0-flash)
+- Tailwind CSS + shadcn/ui
+
+## Setup
 
 ```bash
+# Clone the repo
+git clone https://github.com/moltizmo/stocksense.git
+cd stocksense
+
+# Install dependencies
+npm install
+
+# Add your Gemini API key
+cp .env.example .env.local
+# Edit .env.local and add your GEMINI_API_KEY
+
+# Run the dev server
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000) to use the app.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Usage
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. Enter up to 3 ticker symbols (defaults: AMZN, TSLA, NVDA)
+2. Click "Analyze" to fetch 10 years of historical data
+3. View the normalized comparison chart, stats grid, and AI analysis

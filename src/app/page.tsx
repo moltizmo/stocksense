@@ -1,101 +1,130 @@
-import Image from "next/image";
+"use client";
+
+import { useState } from "react";
+import TickerInput from "@/components/TickerInput";
+import StockChart from "@/components/StockChart";
+import StatsBar from "@/components/StatsBar";
+import AnalysisPanel from "@/components/AnalysisPanel";
+import { calcReturn, formatMarketCap } from "@/lib/yahoo";
+
+interface Analysis {
+  correlation: string;
+  patterns: string;
+  outlook: string;
+}
 
 export default function Home() {
-  return (
-    <div className="grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20 font-[family-name:var(--font-geist-sans)]">
-      <main className="flex flex-col gap-8 row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="https://nextjs.org/icons/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="list-inside list-decimal text-sm text-center sm:text-left font-[family-name:var(--font-geist-mono)]">
-          <li className="mb-2">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] px-1 py-0.5 rounded font-semibold">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li>Save and see your changes instantly.</li>
-        </ol>
+  const [tickers, setTickers] = useState<string[]>([]);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const [stockData, setStockData] = useState<Record<string, any>>({});
+  const [analysis, setAnalysis] = useState<Analysis | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="https://nextjs.org/icons/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:min-w-44"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+  const handleSubmit = async (newTickers: string[]) => {
+    setLoading(true);
+    setAnalyzing(false);
+    setError(null);
+    setAnalysis(null);
+    setTickers(newTickers);
+
+    try {
+      const res = await fetch(
+        `/api/stock?tickers=${newTickers.join(",")}`
+      );
+      const json = await res.json();
+
+      if (!res.ok) throw new Error(json.error || "Failed to fetch stock data");
+
+      setStockData(json.tickers);
+      setLoading(false);
+
+      // Start AI analysis
+      setAnalyzing(true);
+      const analyzeData: Record<string, unknown> = {};
+      for (const t of newTickers) {
+        const d = json.tickers[t];
+        if (d && !d.error) {
+          analyzeData[t] = {
+            return1Y: calcReturn(d.history, 365)?.toFixed(1),
+            return5Y: calcReturn(d.history, 1825)?.toFixed(1),
+            return10Y: calcReturn(d.history, 3650)?.toFixed(1),
+            marketCap: formatMarketCap(d.quote?.price?.marketCap),
+            pe: d.quote?.summaryDetail?.trailingPE?.toFixed(1) ?? null,
+          };
+        }
+      }
+
+      const analyzeRes = await fetch("/api/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ stockData: analyzeData }),
+      });
+      const analyzeJson = await analyzeRes.json();
+
+      if (analyzeRes.ok && analyzeJson.analysis) {
+        setAnalysis(analyzeJson.analysis);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong");
+    } finally {
+      setLoading(false);
+      setAnalyzing(false);
+    }
+  };
+
+  const chartData: Record<string, { date: string; close: number }[]> = {};
+  const quotes: unknown[] = [];
+  for (const t of tickers) {
+    const d = stockData[t];
+    if (d && !d.error) {
+      chartData[t] = d.history;
+      quotes.push(d.quote);
+    } else {
+      quotes.push(null);
+    }
+  }
+
+  const hasData = Object.keys(chartData).length > 0;
+
+  return (
+    <div className="min-h-screen bg-[#0f172a] text-white">
+      <div className="max-w-7xl mx-auto px-4 py-8 space-y-8">
+        {/* Header */}
+        <div className="text-center space-y-2">
+          <h1 className="text-4xl font-bold tracking-tight">StockSense</h1>
+          <p className="text-slate-400">
+            AI-powered stock comparison
+          </p>
         </div>
-      </main>
-      <footer className="row-start-3 flex gap-6 flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="https://nextjs.org/icons/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="https://nextjs.org/icons/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="https://nextjs.org/icons/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
+
+        {/* Ticker Input */}
+        <TickerInput onSubmit={handleSubmit} loading={loading} />
+
+        {/* Error */}
+        {error && (
+          <div className="bg-red-900/30 border border-red-700 rounded-lg p-4 text-red-300">
+            {error}
+          </div>
+        )}
+
+        {/* Loading skeleton for chart */}
+        {loading && (
+          <div className="bg-[#1e293b] rounded-lg h-[400px] animate-pulse" />
+        )}
+
+        {/* Chart */}
+        {hasData && !loading && <StockChart data={chartData} />}
+
+        {/* Stats */}
+        {hasData && !loading && (
+          <StatsBar tickers={tickers} quotes={quotes} histories={chartData} />
+        )}
+
+        {/* AI Analysis */}
+        <AnalysisPanel analysis={analysis} loading={analyzing} />
+      </div>
     </div>
   );
 }

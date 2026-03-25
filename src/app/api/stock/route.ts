@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import YahooFinance from "yahoo-finance2";
+import { default as YahooFinance } from "yahoo-finance2";
 
-const yahooFinance = new YahooFinance();
+const yahooFinance = new YahooFinance({ suppressNotices: ["ripHistorical"] });
+
+const today = new Date().toISOString().split("T")[0];
+const tenYearsAgo = new Date(Date.now() - 10 * 365.25 * 24 * 60 * 60 * 1000)
+  .toISOString()
+  .split("T")[0];
 
 export async function GET(request: NextRequest) {
   const tickersParam = request.nextUrl.searchParams.get("tickers");
@@ -22,9 +27,11 @@ export async function GET(request: NextRequest) {
   await Promise.all(
     tickers.map(async (ticker) => {
       try {
-        const [history, quote] = await Promise.all([
-          yahooFinance.historical(ticker, {
-            period1: "2015-01-01",
+        // Use chart() directly (historical() is deprecated + throws on null values)
+        const [chartData, quote] = await Promise.all([
+          yahooFinance.chart(ticker, {
+            period1: tenYearsAgo,
+            period2: today,
             interval: "1d",
           }),
           yahooFinance.quoteSummary(ticker, {
@@ -38,13 +45,15 @@ export async function GET(request: NextRequest) {
           }),
         ]);
 
-        results[ticker] = {
-          history: history.map((h: { date: Date; close: number }) => ({
-            date: h.date.toISOString().split("T")[0],
-            close: h.close,
-          })),
-          quote,
-        };
+        // Extract OHLCV from chart quotes
+        const history = (chartData.quotes || [])
+          .filter((q: { close: number | null; date: Date }) => q.close !== null && q.close !== undefined)
+          .map((q: { date: Date; close: number }) => ({
+            date: new Date(q.date).toISOString().split("T")[0],
+            close: q.close,
+          }));
+
+        results[ticker] = { history, quote };
       } catch (error) {
         console.error(`Error fetching ${ticker}:`, error);
         results[ticker] = {
